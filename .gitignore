@@ -1,7 +1,15 @@
-# Local demo vehicles and derived traffic geometry (excluded due to NC/NC-SA licenses)
-/models/
-models/*.glb
-models/*.bin
+# Non-commercial demo. Allow only the seven additional cars and three traffic meshes.
+/models/*
+!/models/1.glb
+!/models/3.glb
+!/models/4.glb
+!/models/7.glb
+!/models/8.glb
+!/models/9.glb
+!/models/10.glb
+!/models/traffic-1.bin
+!/models/traffic-3.bin
+!/models/traffic-4.bin
 *.blend
 *.blend1
 

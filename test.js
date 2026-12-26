@@ -3,6 +3,7 @@ import {step,specs} from './physics.js'
 import fs from 'node:fs'
 import * as Three from './vendor/three.js'
 import {mergeGeometries} from './vendor/utils/BufferGeometryUtils.js'
+const checkOriginals=process.argv.includes('--originals')
 const productionAssets=[
  'public/vehicles/playable/0.glb',
  'public/vehicles/playable/2.glb',
@@ -10,7 +11,19 @@ const productionAssets=[
  'public/vehicles/playable/6.glb',
  'public/vehicles/traffic/traffic-5.bin'
 ]
+if(checkOriginals){
+ const manifest=JSON.parse(fs.readFileSync('dist/assets-manifest.json'))
+ assert.equal(manifest.vehicles.length,11)
+ assert(fs.readFileSync('dist/index.html','utf8').includes('data-originals="true"'))
+ for(const v of manifest.vehicles){
+   const file='public/vehicles/'+(v.playable?'playable':'police')+'/'+v.id+'.glb'
+   assert.equal(file,v.modelPath)
+   assert(fs.readFileSync('dist/'+file).equals(fs.readFileSync(fs.existsSync(v.localDemoPath)?v.localDemoPath:v.modelPath)),file)
+   productionAssets.push(file)
+ }
+}
 for(const path of productionAssets){
+ if(checkOriginals)continue
  const bytes=fs.readFileSync(path)
  assert(bytes.length>12,path)
  if(path.endsWith('.glb'))assert.equal(bytes.readUInt32LE(0),0x46546c67,path)
@@ -25,9 +38,9 @@ for(let id=0;id<8;id++){
 const T={...Three,WebGLRenderer:class{setPixelRatio(){}setSize(){}render(){}},PMREMGenerator:class{fromScene(){return {}}}}
 const make=()=>({setAttribute(){},close(){},showModal(){},click(){this.onclick()},children:[]})
 const els=new Proxy({modes:{children:[make(),make(),make()]}},{get:(m,k)=>m[k]??=make()})
-const document={getElementById:i=>els[i],querySelector:()=>null,querySelectorAll:()=>[],body:{append(){}},createElement:()=>({getContext:()=>({save(){},restore(){},translate(){},rotate(){},scale(){},createRadialGradient:()=>({addColorStop(){}}),createLinearGradient:()=>({addColorStop(){}}),fillRect(){},beginPath(){},arc(){},fill(){}})})}
+const document={documentElement:{dataset:{originals:String(checkOriginals)}},getElementById:i=>els[i],querySelector:()=>null,querySelectorAll:()=>[],body:{append(){}},createElement:()=>({getContext:()=>({save(){},restore(){},translate(){},rotate(){},scale(){},createRadialGradient:()=>({addColorStop(){}}),createLinearGradient:()=>({addColorStop(){}}),fillRect(){},beginPath(){},arc(){},fill(){}})})}
 const window={}
-const game=fs.readFileSync('game.js','utf8').replace(/^import .*$/gm,'')
+const game=fs.readFileSync(checkOriginals?'dist/game.js':'game.js','utf8').replace(/^import .*$/gm,'')
 class TestGLTFLoader{
  async loadAsync(url){
   assert(productionAssets.includes(url),url)
@@ -38,9 +51,9 @@ class TestGLTFLoader{
 }
 const requestedAssets=[]
 const fetch=async url=>{
- assert.equal(url,'public/vehicles/traffic/traffic-5.bin')
+ assert(checkOriginals?/traffic-[1345]\.bin$/.test(url):url==='public/vehicles/traffic/traffic-5.bin')
  requestedAssets.push(url)
- const bytes=fs.readFileSync(url)
+ const bytes=fs.readFileSync(checkOriginals?'dist/'+url:url)
  return{ok:true,arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)}
 }
 const api=Function('T','mergeGeometries','document','window','specs','step','GLTFLoader','createCustomVehicle','requestAnimationFrame','innerWidth','innerHeight','devicePixelRatio','fetch',game+';return {cloth,platform,unveil,tick,frame,parseTraffic,loadTraffic,collision,state:()=>({run,s,id,actors,player,hit,traffic,world,loaded})}')(T,mergeGeometries,document,window,specs,step,TestGLTFLoader,()=>new Three.Group(),()=>{},1280,720,1,fetch)
@@ -50,7 +63,7 @@ const waitForModel=async()=>{
 }
 for(let i=0;i<8;i++){
  els.cars.selectedIndex=i;els.cars.onchange()
- if([0,2,5,6].includes(i)){
+ if(checkOriginals||[0,2,5,6].includes(i)){
    assert(els.start.disabled)
    els.start.click()
    assert(!api.state().run)
@@ -116,6 +129,7 @@ console.log(hasDemo?'Traffic geometry passed.':'Local demo geometry skipped.','C
 const html=fs.readFileSync('index.html','utf8')
 for(const [,id] of game.matchAll(/\$\('([^']+)'\)/g))assert(html.includes('id="'+id+'"'),id)
 for(let i=0;i<64;i++)els.next.click()
+await waitForModel()
 assert.equal(api.state().id,7)
 assert.equal(api.state().world.children.length,count)
 for(const [i,label] of ['Sprint','Pursuit','Cruise'].entries()){
@@ -162,10 +176,11 @@ const chosen=api.state().id
 els.police.click()
 for(let n=0;n<3;n++){
  els['unit'+n].click()
+ await waitForModel()
  assert(els.start.hidden&&els.start.disabled&&els.races.hidden)
  els.start.click()
  assert(!api.state().run&&api.state().id===chosen)
- assert.equal(els['nameplate'].textContent,['Nova Bay Interceptor','Nova Bay Viper Patrol','Nova Bay Diablo Pursuit'][n])
+ assert.equal(els['nameplate'].textContent,(checkOriginals?['Dodge Charger SRT','Dodge Viper GTS','Lamborghini Diablo SV']:['Nova Bay Interceptor','Nova Bay Viper Patrol','Nova Bay Diablo Pursuit'])[n])
 }
 els.returnGarage.click()
 await waitForModel()

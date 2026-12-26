@@ -4,7 +4,7 @@ import {GLTFLoader} from './vendor/loaders/GLTFLoader.js'
 import {specs,step} from './physics.js'
 import {createCustomVehicle} from './custom-vehicles.js'
 const $=id=>document.getElementById(id),cars=$('cars'),demo=!!document.querySelector('#attribution a')
-const originals=document.documentElement?.dataset.originals==='true' && ['127.0.0.1','localhost','[::1]'].includes(location.hostname)
+const originals=document.documentElement?.dataset.originals==='true'
 const GLB_IDS=new Set(originals?Array.from({length:11},(_,i)=>i):[0,2,5,6])
 let renderer
 try{renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})}catch(e){$('status').textContent='WebGL 2 unavailable. Enable hardware acceleration or try another browser.';throw e}
@@ -113,31 +113,6 @@ for(let i=0;i<100;i++){
 towers.count=index;world.add(towers)
 const farCity=towers.clone();world.add(farCity)
 const wheel=new T.CylinderGeometry(.38,.38,.32,24),tire=new T.MeshStandardMaterial({color:0x10121c})
-function vehicle(id){
- const a=new T.Group(),c=specs[id]?.[5]??0x172340
- box(a,c,0,.58,0,1.94,.58,4.42)
- box(a,0x101625,0,.31,0,2,.12,4.51)
- box(a,0x132039,0,1.04,.18,1.67,.49,2.16)
- box(a,c,0,1.31,.18,1.68,.08,1.94)
- for(const side of [-1,1]){
- box(a,0xff203c,side*.59,.71,2.22,.69,.115,.06,true)
- box(a,0xf3ffff,side*.61,.7,-2.22,.61,.14,.06,true)
- box(a,c,side*.81,1,.35,.065,.56,.11)
- box(a,c,side*.66,.95,1.84,.09,.33,.11)
- for(const z of [-1.39,1.39]){
- let w=new T.Mesh(wheel,tire);w.rotation.z=Math.PI/2;w.position.set(side*.89,.38,z);a.add(w)
- const rim=w.clone();rim.material=mats.get(c+'-false');rim.scale.set(.6,1.08,.6);a.add(rim)}
- }
- box(a,c,0,1.13,1.86,2,.07,.32)
- box(a,0xe7edff,0,.5,2.23,.44,.14,.04,true)
- if(id<8){
- const profile=[1.08,.93,.9,1.12,.87,.8,.83,.86][id]
- a.scale.set([1,.98,.99,1.06,1.04,1.08,1.05,1.08][id],profile,1)
- if(id%2===1)for(const side of [-1,1])box(a,0x151c28,side*.29,.88,-1.65,.22,.03,1.08)
- if(id>=4)for(const side of [-1,1])box(a,0x0a101e,side*.98,.58,.48,.07,.37,.82)
- }
- return a
-}
 const templates=new Map()
 function parseTraffic(buf){
  const length=new Uint32Array(buf,0,1)[0],data=new Float32Array(buf,4,length)
@@ -156,17 +131,17 @@ function loadTraffic(n){
  if(!templates.has(n))templates.set(n,fetch('public/vehicles/traffic/traffic-'+n+'.bin').then(r=>{
  if(!r.ok)throw Error('Traffic unavailable: '+r.status)
  return r.arrayBuffer()
- }).then(parseTraffic).catch(e=>{templates.delete(n);console.error('Failed to load traffic-5.bin:',e);throw e}))
+ }).then(parseTraffic).catch(e=>{templates.delete(n);console.error('Traffic model failed',n,e);throw e}))
  return templates.get(n)
 }
 function civilian(n){
  const root=mount(n)
- if(n===5||originals)loadTraffic(n).then(mesh=>swap(root,mesh.clone())).catch(()=>{})
+ if(n===5||originals)loadTraffic(n).then(mesh=>swap(root,mesh.clone())).catch(()=>{if(originals)model(n,true).then(obj=>swap(root,obj)).catch(console.error)})
  return root
 }
 function mount(id){
  const root=new T.Group();world.add(root)
- root.body=GLB_IDS.has(id)?vehicle(id):createCustomVehicle(id)
+ root.body=originals?new T.Group():createCustomVehicle(id,true)
  root.add(root.body)
  root.add(shadow.clone())
  return root
@@ -174,7 +149,7 @@ function mount(id){
 let traffic=[],fleet=[],camX=0,acc=0,quality=1.2,avg=1/60,check=0
 let id=0,mode=0,player,actors=[],run=false,s,keys={},time=0,hit=0,turn=0,drag=null
 const loader=new GLTFLoader(),cache=new Map()
-async function model(i){
+async function model(i,trafficOnly=false){
  if(!GLB_IDS.has(i))return createCustomVehicle(i)
  const url='public/vehicles/'+(i>=8?'police':'playable')+'/'+i+'.glb'
  if(!cache.has(i))cache.set(i,loader.loadAsync(url).then(({scene})=>{
@@ -201,7 +176,7 @@ async function model(i){
  return root
  }).catch(err=>{cache.delete(i);throw err}))
  const asset=await cache.get(i)
- if(i<8&&i!==id)return
+ if(!trafficOnly&&i<8&&i!==id)return
  return asset.clone()
 }
 function release(root){
@@ -280,7 +255,7 @@ function unveil(dt){
  previous=t
  $('reveal').value=Math.round(t*1000)
  $('reveal').hidden=t>=1||!loaded
- const label=!loaded?'Loading…':automatic?'Skip':t>=1?'↻  Replay':'▷  Reveal'
+ const label=loadError?'Retry':!loaded?'Loading…':automatic?'Skip':t>=1?'↻  Replay':'▷  Reveal'
  if($('replay').textContent!==label)$('replay').textContent=label
  cloth.material.opacity=1-ease(t,.94,1)
  if(t>=1||!loaded)return
@@ -321,10 +296,10 @@ function ready(){
  $('replay').disabled=$('reveal').disabled=false
  opening=reduced||s||showPolice?1:0;automatic=opening===0
 }
-$('replay').onclick=()=>{if(automatic){opening=1;automatic=false}else{if(opening>=1)opening=0;automatic=true}previous=-1}
+$('replay').onclick=()=>{if(loadError){select(showPolice?unitIndex:id);return}if(automatic){opening=1;automatic=false}else{if(opening>=1)opening=0;automatic=true}previous=-1}
 $('reveal').oninput=e=>{automatic=false;opening=Number(e.target.value)/1000;previous=-1}
 
-let loadTimer,showPolice=false,unitIndex=0
+let loadError=false,loadTimer,showPolice=false,unitIndex=0
 const namesPolice=originals?['Dodge Charger SRT','Dodge Viper GTS','Lamborghini Diablo SV']:['Nova Bay Interceptor','Nova Bay Viper Patrol','Nova Bay Diablo Pursuit']
 const unitButtons=namesPolice.map((name,i)=>{
  const b=$('unit'+i)
@@ -348,6 +323,7 @@ function browse(delta){select((showPolice?unitIndex:id)+delta)}
 
 function select(i){
  clearTimeout(loadTimer)
+ loadError=false
  loaded=automatic=false;opening=0;previous=-1
  $('replay').disabled=$('reveal').disabled=true
  profile.fill(1.49);half=1.16
@@ -373,10 +349,31 @@ function select(i){
  for(const key of cache.keys())if(key>=8&&key!==displayId){
    const old=cache.get(key);cache.delete(key);old.then(release).catch(()=>{})
  }
- let target=player=mount(displayId);turn=0;target.rotation.y=2.27;target.visible=!GLB_IDS.has(displayId)
- $('start').disabled=true;$('status').textContent=GLB_IDS.has(displayId)?'Loading 3D model…':'Drag the car to rotate'
- if(!GLB_IDS.has(displayId)){ready();return}
- loadTimer=setTimeout(()=>model(displayId).then(obj=>{if(player===target){swap(target,obj);ready();$('status').textContent='Drag the car to rotate'}}).catch(err=>{console.error('Vehicle model load failed:',displayId,err);if(player===target){swap(target,createCustomVehicle(displayId));ready();$('status').textContent='Model unavailable · using custom backup'}}),60)
+ let target=player=mount(displayId);turn=0;target.rotation.y=2.27;target.visible=false
+ $('start').disabled=true;$('status').textContent='Loading 3D model…'
+ if(!GLB_IDS.has(displayId)){
+   swap(target,createCustomVehicle(displayId))
+   ready()
+   $('status').textContent='Drag the car to rotate'
+   return
+ }
+ loadTimer=setTimeout(async()=>{
+   try{
+     const obj=await model(displayId)
+     if(player!==target)return
+     if(!obj)throw Error('Missing vehicle geometry')
+     swap(target,obj)
+     ready()
+     $('status').textContent='Drag the car to rotate'
+   }catch(err){
+     if(player!==target)return
+     console.error('Vehicle model load failed:',displayId,err)
+     loadError=true
+     previous=-1
+     $('replay').disabled=false
+     $('status').textContent='Model unavailable · Retry or select another car'
+   }
+ },60)
 }
 const modes=[...$('modes').children]
 function choose(i){
@@ -403,8 +400,8 @@ function start(){
  let a={root,d:police?80+i*95:7+i*4,x:[-6,-2,6][i],v:police?19:0}
  actors.push(a)
  if(police){
- a.light=box(root,0xff1535,0,1.63,0,1.2,.14,.25,true)
- model(n).then(obj=>swap(root,obj)).catch(()=>{})
+ a.light=box(root,0xff1535,0,1.63,0,1.2,.14,.25,true);a.light.material=a.light.material.clone()
+ model(n).then(obj=>{swap(root,obj);a.light.position.y=new T.Box3().setFromObject(obj).max.y-.04}).catch(()=>{})
  }
  }
  fleet=actors.concat(traffic)

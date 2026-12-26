@@ -7,8 +7,7 @@ backend, or API-key requirement.
 
 ## Features
 
-- **Eight playable cars:** four licensed GLB vehicles and four original,
-  procedurally built vehicles. Browse with the controls or the vehicle picker,
+- **Eight playable cars:** eight detailed GLB models in the non-commercial Vercel demo. Browse with the controls or the vehicle picker,
   and drag to rotate the showroom view.
 - **Cloth reveal:** watch the selected car uncovered, scrub the reveal slider,
   or replay the animation.
@@ -63,6 +62,7 @@ Use `npm run preview:public` on port 8081 to check the public lineup in `dist/`.
 
 `npm run build` recreates the production site in `dist/`. `npm test` runs the
 automated physics, game-state, showroom, reveal, and production-asset checks.
+
 ## Original garage on macOS
 
 Open `Velocity-District-Studio.code-workspace` in Antigravity. Run `./Play.command`
@@ -72,10 +72,10 @@ With all 11 local GLBs in `models/`, this launches the private preview on
 Use `node verify-models.js` to check model scale and cloth fit.
 Without the complete model set, the launcher uses the public lineup.
 
-Seven files in `models/` have non-commercial licenses. Keep the full archive,
-`models/` and `.local-preview/` private. Use the Git-ready source archive for
-GitHub and only deploy `dist/` from `npm run build`. The public game uses
-four GLB models and seven procedural cars. Check credits.html for attribution.
+The Vercel demo uses all 11 original vehicles. Seven carry non-commercial
+licenses. Do not sell or monetize this edition without separate permission.
+Run `npm run build:originals` followed by `node test.js --originals` to check
+the demo. The separate `npm run build` uses four GLBs and seven procedural cars.
 
 ## Controls
 
@@ -130,17 +130,16 @@ The production vehicle GLBs and traffic mesh are included in
 - Three.js and its included utilities retain their respective notices in
   `vendor/`.
 
-The additional detailed local demonstration models in `models/` are excluded
-from Git and the production build because their licenses do not permit
-redistribution here. The public build does not require those local files; it
-uses the cleared production assets and original procedural vehicles.
+The non-commercial demo adds seven GLBs and three simplified traffic meshes
+from `models/`. Each derived mesh retains the corresponding source license.
+See [the complete vehicle credits](VEHICLES.md) for authors, licenses and links.
 
 ## Deploy to Vercel
 
 Import this repository into Vercel with the repository root as the project
 root. Select the **Other** framework preset and use:
 
-- **Build command:** `node build.js`
+- **Build command:** `npm run build:originals`
 - **Output directory:** `dist`
 - **Install command:** leave unset (the project has no npm dependencies)
 
@@ -151,4 +150,3 @@ deployed domain.
 ## Developer
 
 **Dhruv Mehra**
-# velocity-district-3d
