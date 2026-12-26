@@ -1,0 +1,38 @@
+# Local demo vehicles and derived traffic geometry (excluded due to NC/NC-SA licenses)
+/models/
+models/*.glb
+models/*.bin
+*.blend
+*.blend1
+
+# Track commercially cleared production assets in public/
+!public/
+!public/vehicles/
+!public/vehicles/**/*.glb
+!public/vehicles/**/*.bin
+
+# Reproducible build products and tooling
+/dist/
+/node_modules/
+/.vercel/
+/coverage/
+.cache/
+*.log
+*.zip
+
+# Local settings and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.npmrc
+.vscode/
+.idea/
+.antigravity/
+.DS_Store
+._*
+Thumbs.db
+
+# Non-commercial, localhost-only original vehicle preview
+/.local-preview/

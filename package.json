@@ -1,0 +1,9 @@
+{
+  "type": "module",
+  "scripts": {
+    "dev": "node build.js --local && python3 -m http.server 8080 --bind 127.0.0.1 --directory .local-preview",
+    "build": "node build.js",
+    "test": "node test.js",
+    "preview:public": "npm run build && python3 -m http.server 8081 --bind 127.0.0.1 --directory dist"
+  }
+}

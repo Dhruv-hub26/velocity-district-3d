@@ -1,0 +1,11 @@
+{
+ "folders": [{"path":"."}],
+ "settings": {"files.exclude":{"**/.local-preview":true,"**/dist":true}},
+ "tasks": {
+   "version":"2.0.0",
+   "tasks":[
+     {"label":"Play original garage locally","type":"shell","command":"./Play.command","problemMatcher":[]},
+     {"label":"Test and build public game","type":"shell","command":"npm test && npm run build","problemMatcher":[]}
+   ]
+ }
+}
